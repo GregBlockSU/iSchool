@@ -4,7 +4,7 @@ docker run -it --name drill -p 8047:8047 -p 31010:31010 apache/drill
 docker-compose ps
 
 # from jupyter console
-mc mb minio/labe
+./mc mb minio/labe
 
 # from browser, view https://raw.githubusercontent.com/mafudge/datasets/master/weather/syracuse-ny.csv
 # save file to downloads
