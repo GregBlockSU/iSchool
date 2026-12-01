@@ -75,6 +75,16 @@ titanic$Age <- missForest(titanic)$ximp$Age
 # Count missing age values 
 sum(is.na(titanic))
 
+summary(titanic)
+
+# PassengerId    Survived      Sex           Age       
+# Min.   :  1.0   No :549   female:314   Min.   : 0.42  
+# 1st Qu.:223.5   Yes:342   male  :577   1st Qu.:22.00  
+# Median :446.0                          Median :29.00  
+# Mean   :446.0                          Mean   :29.74  
+# 3rd Qu.:668.5                          3rd Qu.:36.00  
+# Max.   :891.0                          Max.   :80.00  
+
 # Create a missingness map
 missmap(titanic)
 

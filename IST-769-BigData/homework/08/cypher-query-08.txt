@@ -1,0 +1,179 @@
+// ============================================================
+// NORTHWIND DATABASE LOAD SCRIPT
+// ============================================================
+
+
+// ------------------------------------------------------------
+// 1. CREATE CONSTRAINTS
+// ------------------------------------------------------------
+
+CREATE CONSTRAINT product_productID IF NOT EXISTS
+FOR (p:Product) REQUIRE (p.productID) IS UNIQUE;
+
+CREATE CONSTRAINT category_categoryID IF NOT EXISTS
+FOR (c:Category) REQUIRE (c.categoryID) IS UNIQUE;
+
+CREATE CONSTRAINT supplier_supplierID IF NOT EXISTS
+FOR (s:Supplier) REQUIRE (s.supplierID) IS UNIQUE;
+
+
+// ------------------------------------------------------------
+// 2. LOAD PRODUCTS
+// ------------------------------------------------------------
+
+LOAD CSV WITH HEADERS
+FROM "https://data.neo4j.com/northwind/products.csv" AS row
+
+CREATE (n:Product)
+
+SET n = row,
+    n.unitPrice = toFloat(row.unitPrice),
+    n.unitsInStock = toInteger(row.unitsInStock),
+    n.unitsOnOrder = toInteger(row.unitsOnOrder),
+    n.reorderLevel = toInteger(row.reorderLevel),
+    n.discontinued = (row.discontinued <> "0");
+
+
+// ------------------------------------------------------------
+// 3. LOAD CATEGORIES
+// ------------------------------------------------------------
+
+LOAD CSV WITH HEADERS
+FROM "https://data.neo4j.com/northwind/categories.csv" AS row
+
+CREATE (n:Category)
+
+SET n = row;
+
+
+// ------------------------------------------------------------
+// 4. LOAD SUPPLIERS
+// ------------------------------------------------------------
+
+LOAD CSV WITH HEADERS
+FROM "https://data.neo4j.com/northwind/suppliers.csv" AS row
+
+CREATE (n:Supplier)
+
+SET n = row;
+
+
+// ------------------------------------------------------------
+// 5. CONNECT PRODUCTS TO CATEGORIES
+// ------------------------------------------------------------
+
+MATCH (p:Product), (c:Category)
+
+WHERE p.categoryID = c.categoryID
+
+CREATE (p)-[:PART_OF]->(c);
+
+
+// ------------------------------------------------------------
+// 6. CONNECT SUPPLIERS TO PRODUCTS
+// ------------------------------------------------------------
+
+MATCH (p:Product), (s:Supplier)
+
+WHERE p.supplierID = s.supplierID
+
+CREATE (s)-[:SUPPLIES]->(p);
+
+
+// ------------------------------------------------------------
+// 7. CREATE CUSTOMER AND ORDER CONSTRAINTS
+// ------------------------------------------------------------
+
+CREATE CONSTRAINT customer_customerID IF NOT EXISTS
+FOR (c:Customer) REQUIRE (c.customerID) IS UNIQUE;
+
+CREATE CONSTRAINT order_orderID IF NOT EXISTS
+FOR (o:Order) REQUIRE (o.orderID) IS UNIQUE;
+
+
+// ------------------------------------------------------------
+// 8. LOAD CUSTOMERS
+// ------------------------------------------------------------
+
+LOAD CSV WITH HEADERS
+FROM "https://data.neo4j.com/northwind/customers.csv" AS row
+
+CREATE (n:Customer)
+
+SET n = row;
+
+
+// ------------------------------------------------------------
+// 9. LOAD ORDERS
+// ------------------------------------------------------------
+
+LOAD CSV WITH HEADERS
+FROM "https://data.neo4j.com/northwind/orders.csv" AS row
+
+CREATE (n:Order)
+
+SET n = row;
+
+
+// ------------------------------------------------------------
+// 10. CONNECT CUSTOMERS TO ORDERS
+// ------------------------------------------------------------
+
+MATCH (c:Customer), (o:Order)
+
+WHERE c.customerID = o.customerID
+
+CREATE (c)-[:PURCHASED]->(o);
+
+
+// ------------------------------------------------------------
+// 11. LOAD ORDER DETAILS AND CONNECT ORDERS TO PRODUCTS
+// ------------------------------------------------------------
+
+LOAD CSV WITH HEADERS
+FROM "https://data.neo4j.com/northwind/order-details.csv" AS row
+
+MATCH (p:Product), (o:Order)
+
+WHERE p.productID = row.productID
+  AND o.orderID = row.orderID
+
+CREATE (o)-[details:ORDERS]->(p)
+
+SET details = row,
+    details.quantity = toInteger(row.quantity);
+
+// ============================================================
+// EXAMPLE / REPORTING QUERIES
+// ============================================================
+
+
+// ------------------------------------------------------------
+// 12. LIST PRODUCT CATEGORIES PROVIDED BY EACH SUPPLIER
+// ------------------------------------------------------------
+
+MATCH (s:Supplier)-->(:Product)-->(c:Category)
+RETURN
+    s.companyName AS Company,
+    collect(DISTINCT c.categoryName) AS Categories;
+
+
+// ------------------------------------------------------------
+// 13. LIST SUPPLIERS FOR THE "PRODUCE" CATEGORY
+// ------------------------------------------------------------
+
+MATCH (c:Category {categoryName:"Produce"})<--(:Product)<--(s:Supplier)
+RETURN DISTINCT
+    s.companyName AS ProduceSuppliers;
+
+
+// ------------------------------------------------------------
+// 14. TOTAL QUANTITY PURCHASED PER CUSTOMER
+//     FOR PRODUCTS IN THE "PRODUCE" CATEGORY
+// ------------------------------------------------------------
+
+MATCH (cust:Customer)-[:PURCHASED]->(:Order)-[o:ORDERS]->(p:Product),
+      (p)-[:PART_OF]->(c:Category {categoryName:"Produce"})
+RETURN DISTINCT
+    cust.contactName AS CustomerName,
+    SUM(o.quantity) AS TotalProductsPurchased;
