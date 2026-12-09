@@ -13,8 +13,8 @@ curl -X GET "http://elasticsearch:9200/tweets/_search?pretty=true&q=Fudgemart"
 # Turn off the tweets.
 
 click on http://localhost:5601/app/home#/
-click on the pulldown menu in the upper left | discover -> create data view
-enter the name and index pattern of"tweets" with "timestamp_format" as timestamp field
+click on the pulldown menu in the upper left (burger) | discover -> create data view
+enter the name "tweets" and index pattern of "tweets" with "timestamp_format" as timestamp field
 click "save data view to Kabana"
 click on menu | discover to view the tweets
 Turn off the tweets. Launch jupyter notebook
@@ -46,18 +46,84 @@ curl -X GET "http://elasticsearch:9200/weather/_count?pretty=true"
 # Provide a screenshot including the fields in question.
 
 launch http://localhost:5601/app/home#/
-click on Discover | tweets dropdown | create a data view
+click on Discover burger| "Data View" dropdown ("tweets" is preselected") | create a data view
 Enter weather for name and index pattern
 choose "date" as timestamp field
 click "save data view to Kabana"
 
-Using menu, go to Management | Stack management
-Click on the "weather" index pattern, then the Mappings tab
-click "add field"; name it "latlong" and change type to "geopoint", add the field
-be sure to check "set value" and enter the script below
-#Look for "pending fields" and click on "1" to view the new field
-emit(doc['latitude'].value, doc['longitude'].value)
-click save
+#Using menu, go to Management | Stack management | Index Management
+#Click on the "weather" index pattern, then the Mappings tab
+#click "add field"; name it "latlong" and change type to "geopoint", then click on "Add Field"
+#When "pending fields" is highlighted, click on the "Edit" pencil; choose "Show Advanced Settings"
+#emit(doc['latitude'].value, doc['longitude'].value)
+#click save
+go to console window -- http://localhost:5601/app/dev_tools#/console/shell
+
+Type:
+
+PUT weather/_mapping
+{
+  "runtime": {
+    "latlong": {
+      "type": "geo_point",
+      "script": {
+        "source": """
+          if (
+            doc.containsKey('latitude') &&
+            doc.containsKey('longitude') &&
+            doc['latitude'].size() != 0 &&
+            doc['longitude'].size() != 0
+          ) {
+            emit(
+              ((Number) doc['latitude'].value).doubleValue(),
+              ((Number) doc['longitude'].value).doubleValue()
+            );
+          }
+        """
+      }
+    }
+  }
+}
+
+And run it
+
+Test with:
+
+GET weather/_search
+{
+  "size": 10,
+  "fields": [
+    "lat",
+    "long",
+    "latlong"
+  ],
+  "_source": false
+}
+
+and with:
+
+GET weather/_field_caps?fields=latlong
+
+should return:
+
+{
+  "indices": [
+    "weather"
+  ],
+  "fields": {
+    "latlong": {
+      "geo_point": {
+        "type": "geo_point",
+        "metadata_field": false,
+        "searchable": true,
+        "aggregatable": true
+      }
+    }
+  }
+}
+
+Go to stack management | Data Views | weather | refresh
+
 Click on Menu and choose "maps"
 Add layer - weather
 Change data filter to absolute date - 10/10/21 - 10/25/2021, click update or refresh
